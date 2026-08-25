@@ -38,6 +38,7 @@ imageswap_disable_label = os.getenv("IMAGESWAP_DISABLE_LABEL", "k8s.twr.io/image
 imageswap_mode = os.getenv("IMAGESWAP_MODE", "MAPS")
 imageswap_maps_file = os.getenv("IMAGESWAP_MAPS_FILE", "/app/maps/imageswap-maps.conf")
 imageswap_default_image_pull_secret = os.getenv("IMAGESWAP_DEFAULT_IMAGE_PULL_SECRET", None)
+imageswap_always_add_default_ips = os.getenv("IMAGESWAP_ALWAYS_ADD_DEFAULT_IPS", "true").lower() == "true"
 imageswap_maps_default_key = "default"
 imageswap_maps_wildcard_key = "noswap_wildcards"
 imageswap_exact_keyword = "[EXACT]"
@@ -141,6 +142,10 @@ def mutate():
                 if "imagePullSecrets" in modified_spec["request"]["object"]["spec"]:
                     imagePullSecrets = modified_spec["request"]["object"]["spec"]["imagePullSecrets"]
                     needs_patch = addImagePullSecrets(imagePullSecrets, imageswap_default_image_pull_secret) or needs_patch
+                elif imageswap_always_add_default_ips:
+                    app.logger.info(f'"imagePullSecrets" not present, force-adding default image pull secret "{imageswap_default_image_pull_secret}"')
+                    modified_spec["request"]["object"]["spec"]["imagePullSecrets"] = [{"name": imageswap_default_image_pull_secret}]
+                    needs_patch = True
 
         else:
 
@@ -160,6 +165,10 @@ def mutate():
                 if "imagePullSecrets" in modified_spec["request"]["object"]["spec"]["template"]["spec"]:
                     imagePullSecrets = modified_spec["request"]["object"]["spec"]["template"]["spec"]["imagePullSecrets"]
                     needs_patch = addImagePullSecrets(imagePullSecrets, imageswap_default_image_pull_secret) or needs_patch
+                elif imageswap_always_add_default_ips:
+                    app.logger.info(f'"imagePullSecrets" not present, force-adding default image pull secret "{imageswap_default_image_pull_secret}"')
+                    modified_spec["request"]["object"]["spec"]["template"]["spec"]["imagePullSecrets"] = [{"name": imageswap_default_image_pull_secret}]
+                    needs_patch = True
 
     if needs_patch:
 
